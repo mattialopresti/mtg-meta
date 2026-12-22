@@ -9,6 +9,7 @@
 #   optional variables: MTGSTATS_FORMATS (default Modern), MTGSTATS_SOURCES, MTGSTATS_DAYS, MTGSTATS_MAX,
 #                       MTGSTATS_LEAGUES, MTGSTATS_REST
 # Without MTGSTATS_URL (for example in a fork) the job is skipped.
+# The keepalive job stops GitHub from disabling the schedule after 60 days without commits.
 name: Sync tournaments
 
 on:
@@ -55,3 +56,17 @@ jobs:
           MTGSTATS_LEAGUES: ${{ vars.MTGSTATS_LEAGUES }}
           MTGSTATS_DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           GITHUB_TOKEN: ${{ github.token }}
+
+  # GitHub disables scheduled workflows after 60 days without commits to the repository.
+  # Re-enabling the workflow through the API, once a day, resets that counter without dummy commits.
+  keepalive:
+    if: ${{ github.event_name == 'schedule' && github.event.schedule == '30 0 * * *' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the scheduled workflow enabled
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/sync.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
